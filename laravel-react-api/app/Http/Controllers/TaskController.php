@@ -1,0 +1,13 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+
+class TaskController extends Controller
+{
+    // app/Http/Controllers/TaskController.php
+public function index() {
+    return response()->json(['tasks' => ['Learn React', 'Build API']]);
+}
+}
