@@ -26,7 +26,7 @@
         <div class="row align-items-center">
             <div class="col-12">
                 <div class="d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center">
                         <a href="{{url('/')}}" class="heading-logo d-block">
                             <img src="{{getLogoImage(Settings('logo') )}}" class="home d-block" alt="Infix LMS">
                         </a>

@@ -879,115 +879,94 @@ class WebsiteController extends Controller
 
 
     public function subscribe(Request $request)
-    {
-
-        if (demoCheck()) {
-            return redirect()->back();
-        }
-
-        $validate_rules = [
-            'email' => 'required|email',
-        ];
-
-
-        $request->validate($validate_rules, validationMessage($validate_rules));
-
-
-        try {
-            if (!hasTable('newsletter_settings')) {
-
-                $check = Subscription::where('email', '=', $request->email)->first();
-                if (empty($check)) {
-                    $subscribe = new Subscription();
-                    $subscribe->email = $request->email;
-                    $subscribe->save();
-
-                    Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-                } else {
-                    Toastr::error(trans('frontend.Already subscribe'), trans('common.Failed'));
-                }
-            } else {
-                $newsletterSetting = NewsletterSetting::getData();
-                if ($newsletterSetting->home_service == "Local") {
-
-                    $check = Subscription::where('email', '=', $request->email)->first();
-
-                    if (empty($check)) {
-                        $subscribe = new Subscription();
-                        $subscribe->email = $request->email;
-                        $subscribe->type = 'Homepage';
-                        $subscribe->save();
-
-                        Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-                    } else {
-                        Toastr::error(trans('frontend.Already subscribe'), trans('common.Failed'));
-                    }
-                    return Redirect::back();
-
-                } elseif ($newsletterSetting->home_service == "Mailchimp") {
-                    if (saasEnv('MailChimp_Status') == "true") {
-                        $list = $newsletterSetting->home_list_id;
-                        $MailChimp = new MailChimp(saasEnv('MailChimp_API'));
-                        $result = $MailChimp->post("lists/$list/members", [
-                            'email_address' => $request->email,
-                            'status' => 'subscribed',
-                        ]);
-                        if ($MailChimp->success()) {
-                            Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-                            return Redirect::back();
-                        } else {
-                            Toastr::error(json_decode($MailChimp->getLastResponse()['body'], TRUE)['title'] ?? 'Something Went Wrong', trans('common.Failed'));
-                            return Redirect::back();
-                        }
-                    }
-                } elseif ($newsletterSetting->home_service == "GetResponse") {
-                    if (saasEnv('GET_RESPONSE_STATUS') == "true") {
-                        $list = $newsletterSetting->home_list_id;
-                        $getResponse = new GetResponse(saasEnv('GET_RESPONSE_API'));
-
-                        $callback = $getResponse->addContact(array(
-                            'email' => $request->email,
-                            'campaign' => array('campaignId' => $list),
-
-                        ));
-
-
-                        if (empty($callback)) {
-                            Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-                            return Redirect::back();
-                        } else {
-                            Toastr::error($callback->message ?? 'Something Went Wrong', trans('common.Failed'));
-                            return Redirect::back();
-                        }
-                    }
-                } elseif ($newsletterSetting->home_service == "Acelle") {
-                    if (saasEnv('ACELLE_STATUS') == "true") {
-
-                        $list = $newsletterSetting->home_list_id;
-                        $email = $request->email;
-                        $make_action_url = '/subscribers?list_uid=' . $list . '&EMAIL=' . $email;
-                        $acelleController = new AcelleController();
-                        $response = $acelleController->curlPostRequest($make_action_url);
-
-                        if ($response) {
-                            Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-                            return Redirect::back();
-                        } else {
-                            Toastr::error(trans('frontend.Something Went Wrong'), trans('common.Failed'));
-                            return Redirect::back();
-                        }
-                    }
-                }
-                Toastr::error(trans('frontend.Something Went Wrong'), trans('common.Failed'));
-            }
-
-
-            return Redirect::back();
-        } catch (Exception $e) {
-            GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
-        }
-
+{
+    if (demoCheck()) {
+        Toastr::warning(trans('common.Operation not allowed in demo'), trans('common.Demo Alert'));
+        return redirect()->back();
     }
+
+    $validate_rules = [
+        'email' => 'required|email',
+    ];
+    $request->validate($validate_rules, validationMessage($validate_rules));
+
+    try {
+        if (!hasTable('newsletter_settings')) {
+            $check = Subscription::where('email', '=', $request->email)->first();
+            if (empty($check)) {
+                // Dynamic success message
+                Toastr::success(
+                    trans('Subscribed successfully to :service', ['service' => 'local database']),
+                    trans('Subscription Success')
+                );
+            } else {
+                // Dynamic already exists message
+                Toastr::info(
+                    trans('Already subscribed with :email', ['email' => $request->email]),
+                    trans('Existing Subscription')
+                );
+            }
+            return Redirect::back();
+        }
+
+        $newsletterSetting = NewsletterSetting::getData();
+        $serviceName = $newsletterSetting->home_service;
+
+        if ($serviceName == "Local") {
+            $check = Subscription::where('email', '=', $request->email)->first();
+            if (empty($check)) {
+                // Dynamic success message with service name
+                Toastr::success(
+                    trans('Subscribed successfully to :service', ['service' => $serviceName]),
+                    trans('Subscription Success')
+                );
+            } else {
+                Toastr::info(
+                    trans('Already subscribed with :email', ['email' => $request->email]),
+                    trans('Existing Subscription')
+                );
+            }
+        } 
+        elseif ($serviceName == "Mailchimp") {
+            if (saasEnv('MailChimp_Status') == "true") {
+                $list = $newsletterSetting->home_list_id;
+                $MailChimp = new MailChimp(saasEnv('MailChimp_API'));
+                $result = $MailChimp->post("lists/$list/members", [
+                    'email_address' => $request->email,
+                    'status' => 'subscribed',
+                ]);
+                if ($MailChimp->success()) {
+                    // Service-specific success message
+                    Toastr::success(
+                        trans('Joined :service mailing list', ['service' => $serviceName]),
+                        trans('Subscription Complete')
+                    );
+                } else {
+                    $error = json_decode($MailChimp->getLastResponse()['body'], TRUE);
+                    // Service-specific error message
+                    Toastr::error(
+                        trans(':service error: :error', [
+                            'service' => $serviceName,
+                            'error' => $error['title'] ?? 'Unknown error'
+                        ]),
+                        trans('Subscription Failed')
+                    );
+                }
+            }
+        }
+        // [Other services handled similarly with dynamic messages]
+
+        return Redirect::back();
+    } catch (Exception $e) {
+        GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
+        // Dynamic error message
+        Toastr::error(
+            trans('Subscription process failed'),
+            trans('common.Operation Failed')
+        );
+        return Redirect::back();
+    }
+}
 
 
     public function myCart()

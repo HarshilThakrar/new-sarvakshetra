@@ -299,9 +299,11 @@ html[dir=rtl] .heading-logo {
 }
 
 .heading-logo img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+    width: 90px;
+    height: auto;
+    object-fit: cover;
+    margin-top: -30px;
+    margin-left: 50px;
 }
 
 @media only screen and (max-width: 991px) {

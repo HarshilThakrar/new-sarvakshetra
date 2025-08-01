@@ -70,7 +70,6 @@ class StudentController extends Controller
 
     public function myDashboard()
     {
-
         try {
             if (isModuleActive('Membership') && auth()->user()->student_type == 'membership' ){
                 return redirect()->route('membership.myMembership');

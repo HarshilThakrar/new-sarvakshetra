@@ -49,10 +49,14 @@
                                         <!-- svg -->
                                     </span>
                                 </div>
-                                <input type="email" value="{{old('email')}}"
-                                       class="form-control {{ $errors->has('email') ? ' is-invalid' : '' }}"
-                                       placeholder="{{__('common.Enter Email')}}" name="email" aria-label="Username"
-                                       aria-describedby="basic-addon3">
+                                <div class="floating-placeholder">
+                                    <input type="email" name="email"
+                                        class="form-control"
+                                        placeholder=" " {{-- empty placeholder to allow :placeholder-shown --}}
+                                        value="{{ old('email') }}"
+                                        required>
+                                    <span class="floating-text">{{ __('common.Enter Email') }}</span>
+                                </div>
                             </div>
                             @if($errors->first('email'))
                                 <span class="text-danger" role="alert">{{$errors->first('email')}}</span>
@@ -73,10 +77,17 @@
                                         <!-- svg -->
                                     </span>
                                 </div>
-                                <input type="password" name="password" class="form-control"
-                                       autocomplete="new-password"
-                                       placeholder="{{__('common.Enter Password')}}" aria-label="password"
-                                       aria-describedby="basic-addon4">
+                                <div class="floating-placeholder">
+                                    <input type="password" name="password"
+                                        class="form-control {{ $errors->has('password') ? ' is-invalid' : '' }}"
+                                        placeholder=" "
+                                        autocomplete="new-password"
+                                        required>
+                                    <span class="floating-text">{{ __('common.Enter Password') }}</span>
+                                    @if($errors->first('password'))
+                                        <span class="text-danger" role="alert">{{$errors->first('password')}}</span>
+                                    @endif
+                                </div>
                             </div>
                             @if($errors->first('password'))
                                 <span class="text-danger" role="alert">{{$errors->first('password')}}</span>
@@ -164,3 +175,45 @@
         });
     </script>
 @endsection
+<style>
+.floating-placeholder {
+    position: relative;
+}
+
+.floating-placeholder input {
+    background: transparent;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    padding: 12px 10px 10px 10px;
+    font-size: 16px;
+}
+
+.floating-placeholder input::placeholder {
+    color: transparent; /* hide default placeholder */
+}
+
+.floating-placeholder span.floating-text {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #999;
+    font-size: 16px;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 1;
+    white-space: nowrap; /* ✅ Prevent line breaks */
+}
+
+.floating-placeholder input:focus + .floating-text,
+.floating-placeholder input:not(:placeholder-shown) + .floating-text {
+    top: -10px;
+    left: 10px;
+    font-size: 12px;
+    color: #5264AE;
+    background: #fff;
+    padding: 0 4px;
+}
+
+</style>

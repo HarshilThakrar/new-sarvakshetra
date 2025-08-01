@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Frontend;
 
-
+use App\Models\User;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +66,8 @@ class FrontendHomeController extends Controller
             if (hasDynamicPage()) {
                 $row = FrontPage::where('slug', '/')->first();
                 $details = dynamicContentAppend($row->details);
-                return view('aorapagebuilder::pages.show', compact('row', 'details'));
+               $users = User::where('role_id', 3)->latest()->take(10)->get();
+                return view('aorapagebuilder::pages.show', compact('row', 'details','users'));
             } else {
                 if (function_exists('SaasDomain')) {
                     $domain = SaasDomain();

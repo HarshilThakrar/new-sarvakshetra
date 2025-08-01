@@ -1,0 +1,64 @@
+@extends(theme('layouts.master'))
+
+@section('title')
+    {{ Settings('site_title') ? Settings('site_title') : 'Infix LMS' }} | {{ __('frontend.our-learners') }}
+@endsection
+
+@section('css')
+    <style>
+    </style>
+@endsection
+
+@section('js')
+    <script>
+        var SITEURL = "{{ route('our-learners') }}";
+        var page = 1;
+        load_more(page);
+
+        $(window).scroll(function () {
+            if ($(window).scrollTop() + $(window).height() >= $(document).height() - 600) {
+                page++;
+                load_more(page);
+            }
+        });
+
+        function load_more(page) {
+            $.ajax({
+                url: SITEURL + "?page=" + page,
+                type: "get",
+                datatype: "html",
+                beforeSend: function () {
+                    $('.ajax-loading').show();
+                }
+            })
+            .done(function (data) {
+                if (data.length == 0) {
+                    $('.ajax-loading').html("");
+                    return;
+                }
+                $('.ajax-loading').hide();
+                $("#results").append(data);
+            })
+            .fail(function () {
+                console.log('No response from server');
+            });
+        }
+    </script>
+@endsection
+
+@section('mainContent')
+
+    <x-breadcrumb 
+        :banner="$frontendContent->our_learners_page_banner"
+        :title="trans('frontend.Join Our Thriving Learning Community')"
+        :subTitle="trans('frontend.our-learners')"
+    />
+
+    <div class="container my-5">
+        <div id="results"></div>
+        <div class="ajax-loading text-center" style="display: none">
+            <img src="{{ asset('public/frontend/infixlmstheme/img/loading.gif') }}" alt="Loading..." />
+        </div>
+    </div>
+
+@endsection

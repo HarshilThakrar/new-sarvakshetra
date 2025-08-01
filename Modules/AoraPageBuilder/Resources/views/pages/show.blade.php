@@ -3,9 +3,6 @@
 
 @section('content')
     {!! htmlspecialchars_decode($details)!!}
-@endsection
-
-
 @section('scripts')
     @php
         $route =request()->route()->getName();

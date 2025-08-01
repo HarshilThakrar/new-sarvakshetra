@@ -1,9 +1,9 @@
 <?php
 
-use Carbon\Carbon;
-use App\Subscription;
 use Illuminate\Support\Facades\Route;
-use Modules\Membership\Entities\MembershipPlanCheckout;
+
+use App\Http\Controllers\Company\Auth\CompanyRegisterController;
+
 
 if (isModuleActive('LmsSaas') || isModuleActive('LmsSaasMD')) {
     Route::group(['middleware' => ['subdomain']], function ($routes) {
@@ -12,3 +12,4 @@ if (isModuleActive('LmsSaas') || isModuleActive('LmsSaasMD')) {
 } else {
     require('tenant.php');
 }
+

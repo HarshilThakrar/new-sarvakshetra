@@ -3,6 +3,7 @@
 use App\Http\Controllers\StoreGoogleAnalyticsClientIdController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Company\Auth\CompanyRegisterController;
 
 Auth::routes(['verify' => true]);
 
@@ -11,6 +12,7 @@ Route::post('store-google-analytics-client-id', StoreGoogleAnalyticsClientIdCont
 Route::get('send-password-reset-link', 'Auth\ForgotPasswordController@SendPasswordResetLink')->name('SendPasswordResetLink');
 Route::get('reset-password', 'Auth\ForgotPasswordController@ResetPassword')->name('ResetPassword');
 Route::get('register', 'Auth\RegisterController@RegisterForm')->name('register');
+
 Route::get('saas-signup', 'Auth\RegisterController@LmsRegisterForm')->name('lms_register');
 
 Route::get('logout', '\App\Http\Controllers\Auth\LoginController@logout')->name('logout');
@@ -41,6 +43,15 @@ Route::group(['namespace' => 'Frontend'], function () {
     Route::get('instructors', 'InstructorController@instructors')->name('instructors');
     Route::get('become-instructor', 'InstructorController@becomeInstructor')->name('becomeInstructor');
     Route::get('instructorDetails/{id}/{name}', 'InstructorController@instructorDetails')->name('instructorDetails');
+
+    Route::get('placement-partners', 'PlacementPartnersController@index')->name('placement-partners');
+
+    Route::get('our-learners', 'OurLearnersController@index')->name('placement-partners');
+    
+
+    // Route::get('become-placement-partner', 'PlacementPartnerController@showForm')->name('becomePlacementPartner');
+    // Route::post('become-placement-partner-submit', 'PlacementPartnerController@submitForm')->name('placementPartner.submit');
+
 
     Route::get('courses', 'CourseController@courses')->name('courses');
     Route::get('offer', 'CourseController@offer')->name('offer');
@@ -515,4 +526,12 @@ Route::get('document/video/{lesson_id}', 'Frontend\WebsiteController@documentPla
 Route::get('get-dynamic-data', 'Frontend\ThemeDynamicData')->name('getDynamicData');
 Route::get('read-some-part-of-books/{id}', 'Frontend\WebsiteController@readSomePartOfBooks')->name('readSomePartOfBooks');
 
+Route::get('kshetra', 'Frontend\KshetraController@readSomePartOfBooks')->name('kshetra.books');
 
+Route::group(['prefix' => 'company', 'as' => 'company.'], function() {
+    // GET: Show registration form
+    Route::get('register', [CompanyRegisterController::class, 'showRegisterForm'])->name('register');
+    
+    // POST: Handle registration
+    Route::post('register', [CompanyRegisterController::class, 'register'])->name('register.post');
+});

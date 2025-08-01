@@ -12,6 +12,7 @@ use App\Models\UserSkill;
 use App\Traits\ImageStore;
 use App\Traits\UploadMedia;
 use App\User;
+use App\Models\UserInfo;
 use Brian2694\Toastr\Facades\Toastr;
 use Exception;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ use Modules\Zoom\Entities\ZoomSetting;
  */
 class ProfileController extends Controller
 {
+    /** @var \App\Models\User $user */
     use UploadMedia, ImageStore;
 
     public function __construct()
@@ -50,33 +52,42 @@ class ProfileController extends Controller
 
     }
 
-    public function offlineStatusSubmit(Request $request)
-    {
+   public function offlineStatusSubmit(Request $request)
+{
+    $rules = [
+        'offline_message' => 'max:500',
+    ];
+    $request->validate($rules, validationMessage($rules));
 
-        $rules = [
-            'offline_message' => 'max:500',
-        ];
-        $request->validate($rules, validationMessage($rules));
+    try {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        
+        // Check if we're updating or creating
+        $isUpdate = $user->userInfo()->where('user_id', Auth::id())->exists();
+        
+        $user->userInfo->updateOrCreate(
+            ['user_id' => Auth::id()],
+            [
+                'user_id' => Auth::id(),
+                'offline_message' => $request->offline_message,
+            ]
+        );
+        
+        // Dynamic message based on action
+        $action = $isUpdate ? 'updated' : 'saved';
+        Toastr::success(trans('common.Offline message :action successfully', ['action' => $action]));
+        
+        return redirect()->back();
 
-
-        try {
-
-            $user = Auth::user();
-
-            $user->userInfo->updateOrCreate(
-                ['user_id' => Auth::id()],
-                [
-                    'user_id' => Auth::id(),
-                    'offline_message' => $request->offline_message,
-                ]
-            );
-            Toastr::success(trans('common.Operation successful'));
-            return redirect()->back();
-
-        } catch (Exception $e) {
-            GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
-        }
+    } catch (Exception $e) {
+        GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
+        
+        // Error message
+        Toastr::error(trans('common.Failed to :action offline message', ['action' => 'update/create']));
+        return redirect()->back();
     }
+}
 
     public function offlineStatusChange()
     {
@@ -85,11 +96,13 @@ class ProfileController extends Controller
 
             $user = Auth::user();
             if (!$user->userInfo) {
+                /** @var \App\Models\User $user */
                 $user->userInfo()->create([
                     'user_id' => Auth::id()
                 ]);
                 $status = true;
             } else {
+                /** @var \App\Models\User $user */
                 $user->userInfo()->update(
                     [
                         'user_id' => Auth::id(),
@@ -284,7 +297,6 @@ class ProfileController extends Controller
     public function userSettings()
     {
 
-
         try {
             $data['user'] = User::with(['userPayoutAccount', 'userInfo', 'userSkill', 'userEducations', 'userExperiences'])->find(Auth::id());
             $data['currencies'] = Currency::whereStatus('1')->get();
@@ -355,7 +367,7 @@ class ProfileController extends Controller
         try {
 
             $user = Auth::user();
-
+            /** @var \App\Models\User $user */
             $user->userInfo()->updateOrCreate(
                 ['user_id' => Auth::id()],
                 [
@@ -376,19 +388,42 @@ class ProfileController extends Controller
      */
 
     public function unfollow($id)
-    {
-        try {
-            $check = UserFollower::where('following_id', $id)->where('follower_id', Auth::id())->first();
-            if ($check) {
-                $check->delete();
-            }
-            Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-            return back();
-        } catch (Exception $e) {
-            GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
-        }
-    }
+{
+    try {
+        $userToUnfollow = User::findOrFail($id);
+        $check = UserFollower::where('following_id', $id)
+                            ->where('follower_id', Auth::id())
+                            ->first();
 
+        if ($check) {
+            $check->delete();
+            
+            // Dynamic success message with username
+            Toastr::success(
+                trans('common.You have unfollowed :username', ['username' => $userToUnfollow->name]),
+                trans('common.Unfollow successful')
+            );
+        } else {
+            // If no follow relationship existed
+            Toastr::info(
+                trans('common.You were not following :username', ['username' => $userToUnfollow->name]),
+                trans('common.No action taken')
+            );
+        }
+
+        return back();
+
+    } catch (Exception $e) {
+        GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
+        
+        // Dynamic error message
+        Toastr::error(
+            trans('common.Failed to unfollow user'),
+            trans('common.Error')
+        );
+        return back();
+    }
+}
     /**
      * user follow function
      */
@@ -414,93 +449,122 @@ class ProfileController extends Controller
      * request delete account
      */
     public function deleteAccount(Request $request)
-    {
-
-        try {
-            if (demoCheck()) {
-                return redirect()->back();
-            }
-
-            $user = Auth::user();
-
-
-            if (!empty($user->password) && !Hash::check($request->old_password, $user->password)) {
-                Toastr::error(__('student.Password does not match'), __('common.Failed'));
-                return redirect()->back();
-            }
-
-            $user->update(['status' => 0]);
-
-            DeleteAccountRequest::create(
-                [
-                    'user_id' => Auth::id()
-                ]
-            );
-            Auth::logoutOtherDevices($request->old_password);
-            Auth::logout();
-
-            Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-
-            return back();
-
-
-        } catch (Exception $e) {
-            GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
-
+{
+    try {
+        if (demoCheck()) {
+            Toastr::warning(trans('common.Operation not allowed in demo mode'), trans('common.Demo Warning'));
+            return redirect()->back();
         }
+
+        $user = Auth::user();
+
+        if (!empty($user->password) && !Hash::check($request->old_password, $user->password)) {
+            Toastr::error(
+                trans('auth.Password does not match with your current password'),
+                trans('common.Account Deletion Failed')
+            );
+            return redirect()->back();
+        }
+
+        $user->update(['status' => 0]);
+
+        DeleteAccountRequest::create([
+            'user_id' => Auth::id()
+        ]);
+        
+        Auth::logoutOtherDevices($request->old_password);
+        Auth::logout();
+
+        Toastr::success(
+            trans('account.Your account deletion request has been submitted successfully'),
+            trans('common.Account Deletion Request')
+        );
+
+        return redirect()->route('login');
+
+    } catch (Exception $e) {
+        GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
+        
+        Toastr::error(
+            trans('account.Failed to process account deletion request'),
+            trans('common.Error')
+        );
+        return redirect()->back();
     }
+}
 
     /**
      * user finance account
      */
 
     public function financeAccount(Request $request)
-    {
+{
+    $rules = [
+        'account_type' => 'required',
+    ];
+    $request->validate($rules, validationMessage($rules));
 
-        $rules = [
-            'account_type' => 'required',
-        ];
-        $request->validate($rules, validationMessage($rules));
+    try {
+        DB::beginTransaction();
+        
+        // Check if we're updating or creating
+        $isUpdate = UserPayoutAccount::where('user_id', Auth::id())->exists();
+        
+        // Update or create main account
+        $account = UserPayoutAccount::updateOrCreate(
+            ['user_id' => Auth::id()],
+            [
+                'user_id' => Auth::id(),
+                'payout_accounts_id' => $request->account_type,
+            ]
+        );
 
-
-        try {
-            DB::beginTransaction();
-            UserPayoutAccount::updateOrCreate(
-                ['user_id' => Auth::id()],
-                [
-                    'user_id' => Auth::id(),
-                    'payout_accounts_id' => $request->account_type,
-                ]
-            );
-
-            if ($request->specifications) {
-                foreach ($request->specifications as $key => $specification) {
-                    UserPayoutAccountSpecification::updateOrCreate(
-                        [
-                            'user_id' => Auth::id(),
-                            'payout_accounts_id' => $request->account_type,
-                            'specification_id' => $key,
-                        ],
-                        [
-                            'user_id' => Auth::id(),
-                            'payout_accounts_id' => $request->account_type,
-                            'specification_id' => $key,
-                            'value' => $specification,
-                        ]
-                    );
-
-                }
+        // Handle specifications
+        if ($request->specifications) {
+            foreach ($request->specifications as $key => $specification) {
+                UserPayoutAccountSpecification::updateOrCreate(
+                    [
+                        'user_id' => Auth::id(),
+                        'payout_accounts_id' => $request->account_type,
+                        'specification_id' => $key,
+                    ],
+                    [
+                        'user_id' => Auth::id(),
+                        'payout_accounts_id' => $request->account_type,
+                        'specification_id' => $key,
+                        'value' => $specification,
+                    ]
+                );
             }
-
-
-            DB::commit();
-            Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-            return redirect()->back();
-        } catch (Exception $e) {
-            DB::rollBack();
-            GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
         }
+
+        DB::commit();
+        
+        // Dynamic success message
+        $action = $isUpdate ? 'updated' : 'saved';
+        $accountType = PayoutAccount::find($request->account_type)->name ?? 'payment account';
+        
+        Toastr::success(
+            trans('finance.Your :accountType details have been :action successfully', [
+                'accountType' => $accountType,
+                'action' => $action
+            ]),
+            trans('finance.Payment Account :action', ['action' => ucfirst($action)])
+        );
+        
+        return redirect()->back();
+
+    } catch (Exception $e) {
+        DB::rollBack();
+        GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
+        
+        Toastr::error(
+            trans('finance.Failed to save payment account details'),
+            trans('common.Error')
+        );
+        return redirect()->back();
     }
+}
 
     /**
      * finance payout data change
@@ -535,6 +599,7 @@ class ProfileController extends Controller
 
     public function photoUpdate(Request $request)
     {
+        /** @var \App\Models\User $user */
         $user = Auth::user();
 
         if ($user->role_id == 3) {
@@ -717,161 +782,134 @@ class ProfileController extends Controller
             GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
         }
     }
-
-
-    /**
-     * document delete
-     */
-
-    public function documentDelete($id)
-    {
-        try {
-            $flag = UserDocument::find($id);
-
-            if ($flag) {
-                $flag->delete();
-            }
-            return response()->json([
-                'msg' => trans('common.Operation successful'),
-                'type' => 'reload',
-            ], 200);
-        } catch (Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 503);
-        }
-    }
-
-
-    /**
-     * document update
-     */
-
+    
     public function documentUpdate(Request $request)
-    {
-           try {
-            $from = $request->get('from');
-             $passport = UserDocument::firstOrNew([
-                 'user_id' => Auth::id(),
-                 'name' => 'passport'
-             ]);
-           $passport->save();
-              if ($from == 'frontend') {
-                 if ($request->passport) {
-                     $passport->document = $this->saveImage($request->passport);
-                     $passport->save();
-                 }
-             } else {
-                 // Set document to null only if no new document is provided
-                 if (!$request->passport) {
-                     $passport->document = null;
-                     $passport->save(); // Save the null document
-                 }
-                 // Remove any existing link
-                 $this->removeLink($passport->id, get_class($passport));
+{
+    try {
+        $from = $request->get('from');
+        
+        // Validate the request
+        $request->validate([
+            'passport' => 'nullable|file|mimes:jpeg,png,jpg,gif,pdf|max:5120',
+            'nid' => 'nullable|file|mimes:jpeg,png,jpg,gif,pdf|max:5120',
+            'document_name' => 'nullable|array',
+            'document_image' => 'nullable|array',
+            'document_image.*' => 'nullable|file|mimes:jpeg,png,jpg,gif,pdf|max:5120',
+        ]);
 
-                 // Update document if a new one is provided
-                 if ($request->passport) {
-                     $passport->document = $this->generateLink($request->passport, $passport->id, get_class($passport), 'document');
-                     $passport->save(); // Save the updated document link
-                 }
-             }
-
-             $nid = UserDocument::firstOrNew(
-                 [
-                     'user_id' => Auth::id(),
-                     'name' => 'nid'
-                 ]
-             );
-               $nid->save();
-             if ($from == 'frontend') {
-                 if ($request->nid) {
-                     $nid->document = $this->saveImage($request->nid);
-                     $nid->save();
-                 }
-             } else {
-                 // Set the document to null only if no new document is provided
-                 if (!$request->nid) {
-                     $nid->document = null;
-                     $nid->save(); // Save the null document
-                 }
-
-                 // Remove any existing link
-                 $this->removeLink($nid->id, get_class($nid));
-
-                 // Generate and assign a new document link if a new nid is provided
-                 if ($request->nid) {
-                     $nid->document = $this->generateLink($request->nid, $nid->id, get_class($nid), 'document');
-                     $nid->save(); // Save the updated document link
-                 }
-             }
-
-
-
-             // Retrieve documents except 'passport' and 'nid'
-             $oldDocuments = UserDocument::where('user_id', Auth::id())
-                 ->whereNotIn('name', ['passport', 'nid'])
-                 ->get();
-
-             if ($from != 'frontend') {
-                 foreach ($oldDocuments as $oldDocument) {
-                     $oldDocument->document = null;
-                     $oldDocument->save();
-                     $this->removeLink($oldDocument->id, get_class($oldDocument));
-                 }
-             }
-
-             //frontend
-              if ($request->other_documents) {
-                  foreach ($request->other_documents as $key=>$document) {
-                     if (!empty($document['document_name'])) {
-                         $userDoc = UserDocument::firstOrNew([
-                             'user_id' => Auth::id(),
-                             'name' => $document['document_name']
-                         ]);
-                         $userDoc->save();
-
-                         if ($from == 'frontend') {
-                             $userDoc->document =   $document['document']? $this->saveImage($document['document']):'';
-                         }else{
-                             $doc_img=  $request->document_image[$key]??'';
-                             $userDoc->document =  $this->generateLink($doc_img, $userDoc->id, get_class($userDoc), 'document');
-                         }
-                         $userDoc->save();
-                     }
-                 }
-             }
-
-              //admin panel
-
-               if ($request->document_name) {
-                   foreach ($request->document_name as $key => $document) {
-                       $userDoc = UserDocument::firstOrNew([
-                           'user_id' => Auth::id(),
-                           'name' => $document
-                       ]);
-                       $userDoc->save();
-                       // Save document image if provided
-                       if (isset($request->document_image[$key]) && $request->document_image[$key]) {
-                           $userDoc->document = $from == 'frontend'
-                               ? $this->saveImage($request->document_image[$key])
-                               : $this->generateLink($request->document_image[$key], $userDoc->id, get_class($userDoc), 'document');
-                       } elseif (!$userDoc->exists) {
-                           // Set to null if new and no image provided
-                           $userDoc->document = null;
-                       }
-
-                       $userDoc->save();
-                   }
-               }
-
-
-
-             Toastr::success(trans('common.Operation successful'), trans('common.Success'));
-            return redirect()->back();
-        } catch (Exception $e) {
-            GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
+        // Passport handling
+        $passport = UserDocument::firstOrNew([
+            'user_id' => Auth::id(),
+            'name' => 'passport'
+        ]);
+        
+        if ($from == 'frontend') {
+            if ($request->hasFile('passport')) {
+                $passport->document = $this->saveFile($request->file('passport'));
+            }
+        } else {
+            if (!$request->hasFile('passport')) {
+                $passport->document = null;
+            }
+            $this->removeLink($passport->id, get_class($passport));
+            if ($request->hasFile('passport')) {
+                $passport->document = $this->generateLink($request->file('passport'), $passport->id, get_class($passport), 'document');
+            }
         }
+        $passport->save();
+
+        // NID handling
+        $nid = UserDocument::firstOrNew([
+            'user_id' => Auth::id(),
+            'name' => 'nid'
+        ]);
+        
+        if ($from == 'frontend') {
+            if ($request->hasFile('nid')) {
+                $nid->document = $this->saveFile($request->file('nid'));
+            }
+        } else {
+            if (!$request->hasFile('nid')) {
+                $nid->document = null;
+            }
+            $this->removeLink($nid->id, get_class($nid));
+            if ($request->hasFile('nid')) {
+                $nid->document = $this->generateLink($request->file('nid'), $nid->id, get_class($nid), 'document');
+            }
+        }
+        $nid->save();
+
+        // Handle existing documents
+        $oldDocuments = UserDocument::where('user_id', Auth::id())
+            ->whereNotIn('name', ['passport', 'nid'])
+            ->get();
+
+        if ($from != 'frontend') {
+            foreach ($oldDocuments as $oldDocument) {
+                $oldDocument->document = null;
+                $oldDocument->save();
+                $this->removeLink($oldDocument->id, get_class($oldDocument));
+            }
+        }
+
+        // Handle document uploads
+        if ($request->document_name) {
+            foreach ($request->document_name as $key => $name) {
+                if (!empty($name)) {
+                    $userDoc = UserDocument::firstOrNew([
+                        'user_id' => Auth::id(),
+                        'name' => $name
+                    ]);
+                    
+                    if (isset($request->document_image[$key]) && $request->hasFile('document_image.'.$key)) {
+                        if ($from == 'frontend') {
+                            $userDoc->document = $this->saveFile($request->file('document_image.'.$key));
+                        } else {
+                            $userDoc->document = $this->generateLink(
+                                $request->file('document_image.'.$key), 
+                                $userDoc->id, 
+                                get_class($userDoc), 
+                                'document'
+                            );
+                        }
+                    }
+                    $userDoc->save();
+                }
+            }
+        }
+
+        Toastr::success(trans('common.Operation successful'), trans('common.Success'));
+        return redirect()->back();
+    } catch (Exception $e) {
+        GettingError($e->getMessage(), url()->current(), request()->ip(), request()->userAgent());
+    }
+}
+
+protected function saveFile($file)
+{
+    if (!$file) {
+        return null;
     }
 
+    $extension = strtolower($file->getClientOriginalExtension());
+    
+    // Validate extension
+    $allowed = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
+    if (!in_array($extension, $allowed)) {
+        throw new \Exception("Invalid file type. Only JPG, PNG, GIF, and PDF are allowed.");
+    }
+
+    $filename = time() . '_' . uniqid() . '.' . $extension;
+    $path = public_path('uploads/documents');
+    
+    if (!file_exists($path)) {
+        mkdir($path, 0777, true);
+    }
+    
+    $file->move($path, $filename);
+    
+    return 'public/uploads/documents/' . $filename;
+}
 
     /**
      * extra info update

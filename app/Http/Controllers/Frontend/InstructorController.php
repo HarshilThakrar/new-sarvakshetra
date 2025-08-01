@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\User;
+use App\Models\Company;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\SystemSetting\Http\Controllers;
+namespace Modules\Systems\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Repositories\UserRepositoryInterface;

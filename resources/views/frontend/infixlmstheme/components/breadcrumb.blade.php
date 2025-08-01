@@ -1,19 +1,16 @@
 @php
-    $banner = $frontendContent->breadcrumb_page_banner ?? 'public/frontend/infixlmstheme/img/new_bread_crumb_bg.png';
+    // Agar $banner variable already nahi mila to default image lagao
+    $banner = $banner ?? ($frontendContent->breadcrumb_page_banner ?? 'public/frontend/infixlmstheme/img/new_bread_crumb_bg.png');
 @endphp
+
 <div>
-     <div class="breadcrumb_area"
-         style="background-image: url('{{asset($banner)}}')">
+    <div class="breadcrumb_area" style="background-image: url('{{ asset($banner) }}')">
         <div class="container">
             <div class="row">
                 <div class="col-lg-12">
                     <div class="breadcam_wrap">
-                        <h3>
-                            {{@$title}}
-                        </h3>
-                         <p>
-                            {{__('frontend.Home')}} / {{$sub_title}}
-                        </p>
+                        <h3>{{ $title ?? '' }}</h3>
+                        <p>{{ __('frontend.Home') }} / {{ $subTitle ?? '' }}</p>
                     </div>
                 </div>
             </div>

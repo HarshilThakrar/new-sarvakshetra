@@ -55,19 +55,47 @@
                         @if($custom_field->show_name)
                             <div class="col-12 mt_20">
                                 <div class="input-group custom_group_field">
-                                    <input type="text" class="form-control ps-0"
-                                           placeholder="{{__('student.Enter Full Name')}} {{ $custom_field->required_name ? '*' : ''}}"
-                                           {{ $custom_field->required_name ? 'required' : ''}} aria-label="Username"
-                                           name="name" value="{{old('name')}}">
+                                    <div class="floating-placeholder">
+                                        <input type="text"
+                                            class="form-control ps-0 @error('name') is-invalid @enderror"
+                                            placeholder=" "
+                                            name="name"
+                                            value="{{ old('name') }}"
+                                            autocomplete="off"
+                                            {{ $custom_field->required_name ? 'required' : '' }}>
+
+                                        <label class="floating-text">
+                                            {{ __('student.Enter Full Name') }}{{ $custom_field->required_name ? '*' : '' }}
+                                        </label>
+
+                                        @error('name')
+                                            <span class="text-danger">{{ $message }}</span>
+                                        @enderror
+                                    </div>
                                 </div>
                                 <span class="text-danger" role="alert">{{$errors->first('name')}}</span>
                             </div>
                         @endif
                         <div class="col-12 mt_20">
                             <div class="input-group custom_group_field">
-                                <input type="email" class="form-control ps-0" required
-                                       placeholder="{{__('common.Enter Email')}} *" aria-label="email" name="email"
-                                       value="{{old('email')}}">
+                                <div class="floating-placeholder">
+                                    <input type="email"
+                                        class="form-control ps-0 @error('email') is-invalid @enderror"
+                                        placeholder=" "
+                                        name="email"
+                                        aria-label="email"
+                                        value="{{ old('email') }}"
+                                        autocomplete="off"
+                                        required>
+
+                                    <label class="floating-text">
+                                        {{ __('common.Enter Email') }} *
+                                    </label>
+
+                                    @error('email')
+                                        <span class="text-danger">{{ $message }}</span>
+                                    @enderror
+                                </div>
                             </div>
                             <span class="text-danger" role="alert">{{$errors->first('email')}}</span>
                         </div>
@@ -75,28 +103,68 @@
                         @if($custom_field->show_phone)
                             <div class="col-12 mt_20">
                                 <div class="input-group custom_group_field">
-                                    <input type="text" class="form-control ps-0"
-                                           placeholder="{{__('common.Enter Phone Number')}} {{ $custom_field->required_phone ? '*' : ''}}"
-                                           {{ $custom_field->required_phone ? 'required' : ''}}
-                                           aria-label="phone" name="phone" value="{{old('phone')}}">
+                                    <div class="floating-placeholder">
+                                        <input type="text"
+                                            class="form-control ps-0 @error('phone') is-invalid @enderror"
+                                            placeholder=" "
+                                            name="phone"
+                                            aria-label="phone"
+                                            value="{{ old('phone') }}"
+                                            autocomplete="off"
+                                            {{ $custom_field->required_phone ? 'required' : '' }}>
+
+                                        <label class="floating-text">
+                                            {{ __('common.Enter Phone Number') }} {{ $custom_field->required_phone ? '*' : '' }}
+                                        </label>
+
+                                        @error('phone')
+                                            <span class="text-danger">{{ $message }}</span>
+                                        @enderror
+                                    </div>
                                 </div>
                                 <span class="text-danger" role="alert">{{$errors->first('phone')}}</span>
                             </div>
                         @endif
                         <div class="col-12 mt_20">
                             <div class="input-group custom_group_field">
-                                <input type="password" class="form-control ps-0" required
-                                       placeholder="{{__('frontend.Enter Password')}} *"
-                                       autocomplete="new-password"
-                                       aria-label="password" name="password">
+                                <div class="floating-placeholder">
+                                    <input type="password"
+                                        class="form-control ps-0 @error('password') is-invalid @enderror"
+                                        placeholder=" "
+                                        name="password"
+                                        aria-label="password"
+                                        autocomplete="new-password"
+                                        required>
+
+                                    <label class="floating-text">
+                                        {{ __('frontend.Enter Password') }} *
+                                    </label>
+
+                                    @error('password')
+                                        <span class="text-danger">{{ $message }}</span>
+                                    @enderror
+                                </div>
                             </div>
                             <span class="text-danger" role="alert">{{$errors->first('password')}}</span>
                         </div>
                         <div class="col-12 mt_20">
                             <div class="input-group custom_group_field">
-                                <input type="password" class="form-control ps-0" required
-                                       placeholder="{{__('common.Enter Confirm Password')}} *"
-                                       name="password_confirmation" aria-label="password_confirmation">
+                                <div class="floating-placeholder">
+                                    <input type="password"
+                                        class="form-control ps-0 @error('password_confirmation') is-invalid @enderror"
+                                        placeholder=" "
+                                        name="password_confirmation"
+                                        aria-label="password_confirmation"
+                                        required>
+
+                                    <label class="floating-text">
+                                        {{ __('common.Enter Confirm Password') }} *
+                                    </label>
+
+                                    @error('password_confirmation')
+                                        <span class="text-danger">{{ $message }}</span>
+                                    @enderror
+                                </div>
                             </div>
                             <span class="text-danger" role="alert">{{$errors->first('password_confirmation')}}</span>
                         </div>
@@ -323,3 +391,38 @@
     </script>
 
 @endsection
+
+<style>
+.floating-placeholder {
+    position: relative;
+}
+
+.floating-placeholder input {
+    background: transparent;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    padding-top: 1.25rem;
+}
+
+.floating-placeholder .floating-text {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #999;
+    font-size: 15px;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    background: #fff;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+.floating-placeholder input:focus + .floating-text,
+.floating-placeholder input:not(:placeholder-shown) + .floating-text {
+    top: -10px;
+    font-size: 12px;
+    color: #5264AE;
+}
+
+</style>
